@@ -409,7 +409,7 @@ Pas de perission d&apos;écriture ou fichier en lecture seule.</translation>
     <message>
         <location filename="../src/mainwindow.cpp" line="797"/>
         <source>Are you sure you want to move %1 to the Recycle Bin?</source>
-        <translation>Êtes-vous sûr de vouloir déplacer %1 dans la corbeille ?</translation>
+        <translation>Êtes-vous sûr de vouloir déplacer %1 dans la corbeille&#x202f;?</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="310"/>
@@ -552,7 +552,7 @@ Pas d&apos;autorisation d&apos;écriture ou le fichier est en lecture seule.</tr
     <message>
         <location filename="../src/qvaboutdialog.cpp" line="62"/>
         <source>Built with Qt %1 (%2)&lt;br&gt;Source code available under GPLv3 on &lt;a style=&quot;color: #03A9F4; text-decoration:none;&quot; href=&quot;https://github.com/jurplel/qView&quot;&gt;GitHub&lt;/a&gt;&lt;br&gt;Icon glyph created by Guilhem from the Noun Project&lt;br&gt;Copyright © %3 jurplel and qView contributors</source>
-        <translation>Conçu avec Qt %1 (%2) &lt;br&gt; Code source disponible sous GPLv3 sur &lt;a style = &quot;color: # 03A9F4; text-decoration: none;&quot; href = &quot;https://github.com/jurplel/qView&quot;&gt;GitHub&lt;/a&gt;&lt;br&gt;Icône glyphe créé par Guilhem à partir du projet Noun&lt;br&gt;Copyright © %3 contributeurs qView et jurplel</translation>
+        <translation>Conçu avec Qt %1 (%2)&lt;br&gt; Code source disponible sous GPLv3 sur &lt;a style=&quot;color:#03A9F4;text-decoration:none;&quot; href=&quot;https://github.com/jurplel/qView&quot;&gt;GitHub&lt;/a&gt;&lt;br&gt;Icône glyphe créée par Guilhem à partir du projet Noun&lt;br&gt;Copyright © %3 contributeurs qView et jurplel</translation>
     </message>
     <message>
         <location filename="../src/qvaboutdialog.cpp" line="93"/>
@@ -1011,12 +1011,12 @@ Pas d&apos;autorisation d&apos;écriture ou le fichier est en lecture seule.</tr
     <message>
         <location filename="../src/qvoptionsdialog.ui" line="481"/>
         <source>sRGB</source>
-        <translation type="unfinished"></translation>
+        <translation>sRVB</translation>
     </message>
     <message>
         <location filename="../src/qvoptionsdialog.ui" line="486"/>
         <source>Display P3</source>
-        <translation type="unfinished"></translation>
+        <translation>Affichage P3</translation>
     </message>
     <message>
         <location filename="../src/qvoptionsdialog.ui" line="495"/>
