@@ -49,3 +49,7 @@ build/*
 
 *.qm
 .qm
+
+# Nix build output
+/result
+/result-*
