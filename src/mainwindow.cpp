@@ -941,7 +941,7 @@ void MainWindow::undoDelete()
 void MainWindow::copy()
 {
     auto *mimeData = graphicsView->getMimeData();
-    if (!mimeData->hasImage() || !mimeData->hasUrls()) {
+    if (!mimeData->hasImage()) {
         mimeData->deleteLater();
         return;
     }

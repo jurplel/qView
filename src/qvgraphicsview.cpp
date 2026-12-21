@@ -306,9 +306,21 @@ QMimeData *QVGraphicsView::getMimeData() const
     if (!getCurrentFileDetails().isPixmapLoaded)
         return mimeData;
 
-    mimeData->setUrls(
-            { QUrl::fromLocalFile(imageCore.getCurrentFileDetails().fileInfo.absoluteFilePath()) });
-    mimeData->setImageData(imageCore.getLoadedPixmap().toImage());
+    // Rotation is already applied to the loaded pixmap; mirror/flip only exist
+    // in the view transform, so apply them to the copied image here.
+    const bool mirrored = transform().m11() < 0;
+    const bool flipped = transform().m22() < 0;
+    QImage image = imageCore.getLoadedPixmap().toImage();
+    if (mirrored || flipped)
+        image = image.mirrored(mirrored, flipped);
+    mimeData->setImageData(image);
+
+    // Only offer the original file when the view matches it. Otherwise apps
+    // like browsers paste the file from disk and ignore rotation/mirror.
+    if (!mirrored && !flipped && imageCore.getCurrentRotation() == 0)
+        mimeData->setUrls(
+                { QUrl::fromLocalFile(imageCore.getCurrentFileDetails().fileInfo.absoluteFilePath()) });
+
     return mimeData;
 }
 
