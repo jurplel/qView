@@ -26,6 +26,8 @@ public:
     void loadMimeData(const QMimeData *mimeData);
     void loadFile(const QString &fileName);
 
+    void loadFolder(const QString &dirPath, bool lastFile = false);
+
     void reloadFile();
 
     void zoomIn(const QPoint &pos = QPoint(-1, -1));

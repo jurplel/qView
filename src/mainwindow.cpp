@@ -453,7 +453,11 @@ void MainWindow::disableActions()
                     clone->setEnabled(!lastDeletedFiles.isEmpty()
                                       && !lastDeletedFiles.top().pathInTrash.isEmpty());
                 } else if (cloneData.last() == "folderdisable") {
-                    clone->setEnabled(!getCurrentFileDetails().folderFileInfoList.isEmpty());
+                    const bool browsingFolders = !folderList->isHidden()
+                            && qvApp->getSettingsManager().getBool(
+                                    SettingsManager::Setting::NextPrevAcrossFolders);
+                    clone->setEnabled(!getCurrentFileDetails().folderFileInfoList.isEmpty()
+                                      || browsingFolders);
                 } else if (cloneData.last() == "windowdisable") {
                     clone->setEnabled(true);
                 }
@@ -1066,12 +1070,126 @@ void MainWindow::firstFile()
 
 void MainWindow::previousFile()
 {
+    if (stepAcrossFolders(false))
+        return;
     graphicsView->goToFile(QVGraphicsView::GoToFileMode::previous);
 }
 
 void MainWindow::nextFile()
 {
+    if (stepAcrossFolders(true))
+        return;
     graphicsView->goToFile(QVGraphicsView::GoToFileMode::next);
+}
+
+bool MainWindow::stepAcrossFolders(bool forward)
+{
+    if (!qvApp->getSettingsManager().getBool(SettingsManager::Setting::NextPrevAcrossFolders))
+        return false;
+
+    const auto &details = getCurrentFileDetails();
+    const int count = details.folderFileInfoList.size();
+    QString fromDir;
+
+    if (count == 0) {
+        // Nothing loaded: only step if we are browsing a folder in the folder list
+        if (folderList->isHidden())
+            return false;
+        fromDir = folderBar->getCurrentPath();
+    } else {
+        const int index = details.loadedIndexInFolder;
+        const bool atEdge = forward ? (index >= count - 1) : (index <= 0);
+        if (!atEdge)
+            return false;
+        fromDir = details.fileInfo.absolutePath();
+    }
+
+    const QString target = findAdjacentFolderWithImages(fromDir, forward);
+    if (target.isEmpty())
+        return false;
+
+    folderBar->setCurrentPath(target);
+    updateFolderBar();
+    hideFolderList();
+    // Going backwards lands on the previous folder's last image
+    graphicsView->loadFolder(target, !forward);
+    return true;
+}
+
+QString MainWindow::findAdjacentFolderWithImages(const QString &fromDir, bool forward) const
+{
+    // Pre-order traversal: a folder's images come first, then each subfolder in turn.
+    // Forward: first subfolder, else next sibling, else climb and try the parent's next
+    // sibling. Backward: previous sibling's deepest last descendant, else the parent.
+    // Bounded so a huge image-less tree can't stall the UI.
+    constexpr int maxVisits = 300;
+    QString dir = fromDir;
+
+    // Paths come from QDir and QFileInfo alike, so compare them case-insensitively on
+    // Windows rather than trusting exact spelling
+    const auto indexOfPath = [](const QStringList &list, const QString &path) {
+#ifdef Q_OS_WIN
+        const Qt::CaseSensitivity cs = Qt::CaseInsensitive;
+#else
+        const Qt::CaseSensitivity cs = Qt::CaseSensitive;
+#endif
+        for (int i = 0; i < list.size(); ++i) {
+            if (QDir::cleanPath(list.at(i)).compare(QDir::cleanPath(path), cs) == 0)
+                return i;
+        }
+        return -1;
+    };
+
+    for (int visits = 0; visits < maxVisits; ++visits) {
+        QString candidate;
+
+        if (forward) {
+            const QStringList children = folderBar->listSubfolders(dir);
+            if (!children.isEmpty()) {
+                candidate = children.first();
+            } else {
+                // Climb until some ancestor has a later sibling for us
+                QString current = dir;
+                while (candidate.isEmpty()) {
+                    const QString parent = folderBar->parentPath(current);
+                    if (parent == current)
+                        return QString();
+                    const QStringList siblings = folderBar->listSubfolders(parent);
+                    const int pos = indexOfPath(siblings, current);
+                    if (pos >= 0 && pos + 1 < siblings.size())
+                        candidate = siblings.at(pos + 1);
+                    else
+                        current = parent;
+                }
+            }
+        } else {
+            const QString parent = folderBar->parentPath(dir);
+            if (parent == dir)
+                return QString();
+            const QStringList siblings = folderBar->listSubfolders(parent);
+            const int pos = indexOfPath(siblings, dir);
+            if (pos > 0) {
+                // Descend to the deepest last folder of the previous sibling
+                candidate = siblings.at(pos - 1);
+                for (int depth = 0; depth < 64; ++depth) {
+                    const QStringList children = folderBar->listSubfolders(candidate);
+                    if (children.isEmpty())
+                        break;
+                    candidate = children.last();
+                }
+            } else {
+                candidate = parent;
+            }
+        }
+
+        if (candidate.isEmpty())
+            return QString();
+        if (!graphicsView->getCompatibleFiles(candidate).isEmpty())
+            return candidate;
+        dir = candidate;
+    }
+
+    return QString();
 }
 
 void MainWindow::lastFile()
@@ -1307,8 +1425,7 @@ void MainWindow::openFolder(const QString &dirPath)
     }
 
     hideFolderList();
-    // loadFile on a directory opens its first image in the configured sort order
-    graphicsView->loadFile(dirPath);
+    graphicsView->loadFolder(dirPath);
     cancelSlideshow();
 }
 
@@ -1322,6 +1439,8 @@ void MainWindow::showFolderList(const QString &dirPath)
     cancelSlideshow();
     if (getCurrentFileDetails().isPixmapLoaded || getCurrentFileDetails().isMovieLoaded)
         graphicsView->closeImage();
+    // Next/Previous may stay enabled for stepping across folders from here
+    disableActions();
 }
 
 void MainWindow::hideFolderList()

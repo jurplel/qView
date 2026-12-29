@@ -227,6 +227,8 @@ void QVOptionsDialog::syncSettings(bool defaults, bool makeConnections)
     syncComboBox(ui->preloadingComboBox, "preloadingmode", defaults, makeConnections);
     // loopfolders
     syncCheckbox(ui->loopFoldersCheckbox, "loopfoldersenabled", defaults, makeConnections);
+    // nextprevacrossfolders
+    syncCheckbox(ui->acrossFoldersCheckbox, "nextprevacrossfolders", defaults, makeConnections);
     // slideshowreversed
     syncComboBox(ui->slideshowDirectionComboBox, "slideshowreversed", defaults, makeConnections);
     // slideshowtimer

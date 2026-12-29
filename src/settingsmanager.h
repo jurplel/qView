@@ -46,6 +46,7 @@ public:
         SortDescending,
         PreloadingMode,
         LoopFoldersEnabled,
+        NextPrevAcrossFolders,
         SlideshowReversed,
         SlideshowTimer,
         AfterDelete,

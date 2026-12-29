@@ -84,6 +84,8 @@ public:
     explicit QVImageCore(QObject *parent = nullptr);
 
     void loadFile(const QString &fileName, bool isReloading = false);
+    // Open a folder's first (or last) image in the configured sort order
+    void loadFolder(const QString &dirPath, bool lastFile = false);
     ReadData readFile(const QString &fileName, const QColorSpace &targetColorSpace);
     void loadPixmap(const ReadData &readData);
     void closeImage();

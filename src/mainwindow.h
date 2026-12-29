@@ -130,6 +130,15 @@ public:
 
     void hideFolderList();
 
+    // Depth-first stepping between folders for the across-folders next/previous option.
+    // Returns the next (or previous) folder in traversal order that contains images, or
+    // an empty string when there is none within reach.
+    QString findAdjacentFolderWithImages(const QString &fromDir, bool forward) const;
+
+    // Move to the adjacent folder if the option is on and we are at the edge of this
+    // folder; returns true when it handled the step.
+    bool stepAcrossFolders(bool forward);
+
     int getTitlebarOverlap() const;
 
     const QVImageCore::FileDetails &getCurrentFileDetails() const
