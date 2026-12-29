@@ -12,6 +12,7 @@
 #include <QShortcut>
 #include <QNetworkAccessManager>
 #include <QStack>
+#include <QToolButton>
 
 namespace Ui {
 class MainWindow;
@@ -130,6 +131,8 @@ public:
 
     void hideFolderList();
 
+    void updateUpOverlayButton();
+
     // Depth-first stepping between folders for the across-folders next/previous option.
     // Returns the next (or previous) folder in traversal order that contains images, or
     // an empty string when there is none within reach.
@@ -187,6 +190,7 @@ private:
     QVGraphicsView *graphicsView;
     QVFolderBar *folderBar;
     QVFolderList *folderList;
+    QToolButton *upOverlayButton;
 
     // Per-window override of the folder bar's default visibility
     enum class FolderBarMode { Auto, ForcedOn, ForcedOff };

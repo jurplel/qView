@@ -27,6 +27,7 @@ public:
         QuitOnLastWindow,
         MenuBarEnabled,
         FolderBarEnabled,
+        AlwaysShowUpButton,
         FullScreenDetails,
         CtrlDragWindow,
         // Image settings

@@ -342,6 +342,19 @@
             </property>
            </widget>
           </item>
+          <item row="17" column="1">
+           <widget class="QCheckBox" name="alwaysUpCheckbox">
+            <property name="toolTip">
+             <string>When the folders header is hidden, keep a small Up button in the top-left corner of the image for going to the parent folder</string>
+            </property>
+            <property name="text">
+             <string>Always show Up button</string>
+            </property>
+            <property name="checked">
+             <bool>false</bool>
+            </property>
+           </widget>
+          </item>
           <item row="15" column="1">
            <widget class="QCheckBox" name="ctrlDragCheckbox">
             <property name="toolTip">

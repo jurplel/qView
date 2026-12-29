@@ -64,6 +64,29 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     centralWidget()->layout()->addWidget(folderList);
     connect(folderList, &QVFolderList::folderActivated, this, &MainWindow::openFolder);
 
+    // Small Up button floating over the image's top-left corner, for when the folders
+    // header is hidden but the user still wants one-click access to the parent folder
+    upOverlayButton = new QToolButton(graphicsView);
+    upOverlayButton->setIcon(style()->standardIcon(QStyle::SP_FileDialogToParent));
+    upOverlayButton->setToolTip(tr("Go to the parent folder"));
+    upOverlayButton->setFocusPolicy(Qt::NoFocus);
+    upOverlayButton->setCursor(Qt::ArrowCursor);
+    upOverlayButton->setFixedSize(28, 28);
+    upOverlayButton->setIconSize(QSize(18, 18));
+    upOverlayButton->setStyleSheet(
+            "QToolButton { background: rgba(128, 128, 128, 110); border: 1px solid rgba(255, 255, 255, 90);"
+            " border-radius: 4px; }"
+            "QToolButton:hover { background: rgba(128, 128, 128, 190); }"
+            "QToolButton:pressed { background: rgba(90, 90, 90, 220); }");
+    upOverlayButton->move(6, 6);
+    upOverlayButton->hide();
+    connect(upOverlayButton, &QToolButton::clicked, this, [this]() {
+        const QString current = folderBar->getCurrentPath();
+        const QString parent = folderBar->parentPath(current);
+        if (parent != current)
+            openFolder(parent);
+    });
+
     // Hide fullscreen label by default
     ui->fullscreenLabel->hide();
 
@@ -1368,11 +1391,25 @@ void MainWindow::updateFolderBar()
     const bool visible = shouldShow && !isFullscreen;
     folderBar->setVisible(visible);
 
+    updateUpOverlayButton();
+
     const auto toggleActions = qvApp->getActionManager().getAllClonesOfAction("togglefolderbar", this);
     for (const auto &action : toggleActions) {
         action->setText(visible ? tr("Hide Folders &Header") : tr("Show Folders &Header"));
         action->setEnabled(!isFullscreen);
     }
+}
+
+void MainWindow::updateUpOverlayButton()
+{
+    const bool wanted = qvApp->getSettingsManager().getBool(SettingsManager::Setting::AlwaysShowUpButton);
+    const QString current = folderBar->getCurrentPath();
+    const bool hasParent = folderBar->parentPath(current) != current;
+    // Only needed when neither the header nor the folder list offers an Up control
+    const bool visible = wanted && folderBar->isHidden() && folderList->isHidden() && hasParent;
+    upOverlayButton->setVisible(visible);
+    if (visible)
+        upOverlayButton->raise();
 }
 
 void MainWindow::populateFolderNavMenu()
@@ -1435,6 +1472,7 @@ void MainWindow::showFolderList(const QString &dirPath)
                           folderBar->listSubfolders(dirPath));
     folderList->show();
     graphicsView->hide();
+    updateUpOverlayButton();
 
     cancelSlideshow();
     if (getCurrentFileDetails().isPixmapLoaded || getCurrentFileDetails().isMovieLoaded)
@@ -1449,6 +1487,7 @@ void MainWindow::hideFolderList()
         return;
     folderList->hide();
     graphicsView->show();
+    updateUpOverlayButton();
 }
 
 int MainWindow::getTitlebarOverlap() const

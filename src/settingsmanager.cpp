@@ -31,6 +31,7 @@ static const SettingDefinition settingDefinitions[] = {
     { SettingsManager::Setting::QuitOnLastWindow, false, "quitonlastwindow" },
     { SettingsManager::Setting::MenuBarEnabled, false, "menubarenabled" },
     { SettingsManager::Setting::FolderBarEnabled, false, "folderbarenabled" },
+    { SettingsManager::Setting::AlwaysShowUpButton, false, "alwaysshowupbutton" },
     { SettingsManager::Setting::FullScreenDetails, false, "fullscreendetails" },
     { SettingsManager::Setting::CtrlDragWindow, false, "ctrldragwindow" },
     // Image settings

@@ -192,6 +192,8 @@ void QVOptionsDialog::syncSettings(bool defaults, bool makeConnections)
     syncCheckbox(ui->menubarCheckbox, "menubarenabled", defaults, makeConnections);
     // folderbarenabled
     syncCheckbox(ui->folderBarCheckbox, "folderbarenabled", defaults, makeConnections);
+    // alwaysshowupbutton
+    syncCheckbox(ui->alwaysUpCheckbox, "alwaysshowupbutton", defaults, makeConnections);
     // fullscreendetails
     syncCheckbox(ui->detailsInFullscreen, "fullscreendetails", defaults, makeConnections);
     // filteringenabled
