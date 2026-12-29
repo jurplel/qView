@@ -30,7 +30,7 @@ static const SettingDefinition settingDefinitions[] = {
     { SettingsManager::Setting::ForceDarkMode, true, "forcedarkmode" },
     { SettingsManager::Setting::QuitOnLastWindow, false, "quitonlastwindow" },
     { SettingsManager::Setting::MenuBarEnabled, false, "menubarenabled" },
-    { SettingsManager::Setting::FolderBarEnabled, true, "folderbarenabled" },
+    { SettingsManager::Setting::FolderBarEnabled, false, "folderbarenabled" },
     { SettingsManager::Setting::FullScreenDetails, false, "fullscreendetails" },
     { SettingsManager::Setting::CtrlDragWindow, false, "ctrldragwindow" },
     // Image settings

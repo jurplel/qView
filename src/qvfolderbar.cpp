@@ -335,6 +335,13 @@ void QVFolderBar::rebuild()
 
     rowLayout->addStretch(1);
 
+    // Widgets added to an already-visible parent are only shown by a queued call, and the
+    // layout treats them as empty until then; show them now so measuring below is accurate
+    for (int i = 0; i < rowLayout->count(); ++i) {
+        if (QWidget *w = rowLayout->itemAt(i)->widget())
+            w->show();
+    }
+
     collapseOverflowingCrumbs();
 
     updateGeometry();
@@ -394,19 +401,10 @@ void QVFolderBar::collapseOverflowingCrumbs()
     }
 
     if (!hiddenPaths.isEmpty()) {
-        rowLayout->insertWidget(0, makeCollapsedCrumbButton(hiddenNames, hiddenPaths));
+        auto *collapsed = makeCollapsedCrumbButton(hiddenNames, hiddenPaths);
+        rowLayout->insertWidget(0, collapsed);
+        collapsed->show();
         rowLayout->activate();
-    }
-}
-
-void QVFolderBar::resizeEvent(QResizeEvent *event)
-{
-    QWidget::resizeEvent(event);
-    const int width = scrollArea->viewport()->width();
-    if (width != lastViewportWidth) {
-        lastViewportWidth = width;
-        // Re-fit the trail to the new width once this resize has settled
-        QTimer::singleShot(0, this, &QVFolderBar::rebuild);
     }
 }
 
@@ -436,6 +434,14 @@ bool QVFolderBar::eventFilter(QObject *watched, QEvent *event)
     if (watched == scrollArea->viewport() && event->type() == QEvent::Wheel) {
         wheelEvent(static_cast<QWheelEvent *>(event));
         return true;
+    }
+    if (watched == scrollArea->viewport() && event->type() == QEvent::Resize) {
+        // The viewport's own resize is the reliable signal for how much room the trail has
+        const int width = scrollArea->viewport()->width();
+        if (width != lastViewportWidth) {
+            lastViewportWidth = width;
+            QTimer::singleShot(0, this, &QVFolderBar::rebuild);
+        }
     }
     return QWidget::eventFilter(watched, event);
 }

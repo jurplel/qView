@@ -338,7 +338,7 @@
              <string>Show folders header when subfolders are present</string>
             </property>
             <property name="checked">
-             <bool>true</bool>
+             <bool>false</bool>
             </property>
            </widget>
           </item>
