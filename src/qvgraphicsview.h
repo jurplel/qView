@@ -26,6 +26,8 @@ public:
     void loadMimeData(const QMimeData *mimeData);
     void loadFile(const QString &fileName);
 
+    void loadFolder(const QString &dirPath, bool lastFile = false);
+
     void reloadFile();
 
     void zoomIn(const QPoint &pos = QPoint(-1, -1));
@@ -55,6 +57,10 @@ public:
         return imageCore.getCurrentFileDetails();
     }
     const QPixmap &getLoadedPixmap() const { return imageCore.getLoadedPixmap(); }
+    QList<QVImageCore::CompatibleFile> getCompatibleFiles(const QString &dirPath) const
+    {
+        return imageCore.getCompatibleFiles(dirPath);
+    }
     const QMovie &getLoadedMovie() const { return imageCore.getLoadedMovie(); }
 
 signals:

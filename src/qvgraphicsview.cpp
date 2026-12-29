@@ -339,6 +339,11 @@ void QVGraphicsView::loadFile(const QString &fileName)
     imageCore.loadFile(fileName);
 }
 
+void QVGraphicsView::loadFolder(const QString &dirPath, bool lastFile)
+{
+    imageCore.loadFolder(dirPath, lastFile);
+}
+
 void QVGraphicsView::reloadFile()
 {
     if (!getCurrentFileDetails().isPixmapLoaded)

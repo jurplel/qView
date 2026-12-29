@@ -5,11 +5,15 @@
 #include "qvimagecore.h"
 #include "qvgraphicsview.h"
 #include "openwith.h"
+#include "qvfolderbar.h"
+#include "qvfolderlist.h"
 
 #include <QMainWindow>
 #include <QShortcut>
 #include <QNetworkAccessManager>
 #include <QStack>
+#include <QToolButton>
+#include <QLabel>
 
 namespace Ui {
 class MainWindow;
@@ -115,6 +119,30 @@ public:
 
     void toggleFullScreen();
 
+    void toggleFolderBar();
+
+    void openFolder(const QString &dirPath);
+
+    void updateFolderBar();
+
+    void populateFolderNavMenu();
+
+    // Replace the image with a browsable folder list (for folders without images)
+    void showFolderList(const QString &dirPath);
+
+    void hideFolderList();
+
+    void updateUpOverlayButton();
+
+    // Depth-first stepping between folders for the across-folders next/previous option.
+    // Returns the next (or previous) folder in traversal order that contains images, or
+    // an empty string when there is none within reach.
+    QString findAdjacentFolderWithImages(const QString &fromDir, bool forward) const;
+
+    // Move to the adjacent folder if the option is on and we are at the edge of this
+    // folder; returns true when it handled the step.
+    bool stepAcrossFolders(bool forward);
+
     int getTitlebarOverlap() const;
 
     const QVImageCore::FileDetails &getCurrentFileDetails() const
@@ -161,6 +189,17 @@ protected slots:
 private:
     Ui::MainWindow *ui;
     QVGraphicsView *graphicsView;
+    QVFolderBar *folderBar;
+    QVFolderList *folderList;
+    QWidget *upOverlay;
+    QToolButton *upOverlayButton;
+    QLabel *upOverlayLabel;
+
+    // Per-window override of the folder bar's default visibility
+    enum class FolderBarMode { Auto, ForcedOn, ForcedOff };
+    FolderBarMode folderBarMode = FolderBarMode::Auto;
+
+    QMenu *folderNavMenu;
 
     QMenu *contextMenu;
     QMenu *virtualMenu;

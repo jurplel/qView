@@ -26,6 +26,8 @@ public:
         ForceDarkMode,
         QuitOnLastWindow,
         MenuBarEnabled,
+        FolderBarEnabled,
+        AlwaysShowUpButton,
         FullScreenDetails,
         CtrlDragWindow,
         // Image settings
@@ -45,6 +47,7 @@ public:
         SortDescending,
         PreloadingMode,
         LoopFoldersEnabled,
+        NextPrevAcrossFolders,
         SlideshowReversed,
         SlideshowTimer,
         AfterDelete,

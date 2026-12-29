@@ -30,6 +30,8 @@ static const SettingDefinition settingDefinitions[] = {
     { SettingsManager::Setting::ForceDarkMode, true, "forcedarkmode" },
     { SettingsManager::Setting::QuitOnLastWindow, false, "quitonlastwindow" },
     { SettingsManager::Setting::MenuBarEnabled, false, "menubarenabled" },
+    { SettingsManager::Setting::FolderBarEnabled, false, "folderbarenabled" },
+    { SettingsManager::Setting::AlwaysShowUpButton, false, "alwaysshowupbutton" },
     { SettingsManager::Setting::FullScreenDetails, false, "fullscreendetails" },
     { SettingsManager::Setting::CtrlDragWindow, false, "ctrldragwindow" },
     // Image settings
@@ -49,6 +51,7 @@ static const SettingDefinition settingDefinitions[] = {
     { SettingsManager::Setting::SortDescending, false, "sortdescending" },
     { SettingsManager::Setting::PreloadingMode, 1, "preloadingmode" },
     { SettingsManager::Setting::LoopFoldersEnabled, true, "loopfoldersenabled" },
+    { SettingsManager::Setting::NextPrevAcrossFolders, false, "nextprevacrossfolders" },
     { SettingsManager::Setting::SlideshowReversed, false, "slideshowreversed" },
     { SettingsManager::Setting::SlideshowTimer, 5, "slideshowtimer" },
     { SettingsManager::Setting::AfterDelete, 2, "afterdelete" },

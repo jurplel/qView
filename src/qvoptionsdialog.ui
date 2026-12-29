@@ -329,6 +329,32 @@
             </property>
            </widget>
           </item>
+          <item row="16" column="1">
+           <widget class="QCheckBox" name="folderBarCheckbox">
+            <property name="toolTip">
+             <string>Show the folders header across the top of the window by default whenever the current folder has subfolders. It can always be toggled from the right-click menu.</string>
+            </property>
+            <property name="text">
+             <string>Show folders header when subfolders are present</string>
+            </property>
+            <property name="checked">
+             <bool>false</bool>
+            </property>
+           </widget>
+          </item>
+          <item row="17" column="1">
+           <widget class="QCheckBox" name="alwaysUpCheckbox">
+            <property name="toolTip">
+             <string>When the folders header is hidden, keep a small Up button and the current folder's name in the top-left corner of the image</string>
+            </property>
+            <property name="text">
+             <string>Always show Up button and folder name</string>
+            </property>
+            <property name="checked">
+             <bool>false</bool>
+            </property>
+           </widget>
+          </item>
           <item row="15" column="1">
            <widget class="QCheckBox" name="ctrlDragCheckbox">
             <property name="toolTip">
@@ -823,17 +849,17 @@
            </widget>
           </item>
           <item row="7" column="1">
-           <spacer name="horizontalSpacer_5">
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
+           <widget class="QCheckBox" name="acrossFoldersCheckbox">
+            <property name="toolTip">
+             <string>After the last image in a folder, Next continues into the first subfolder, then on through the following folders, popping up a level when a folder's subfolders are exhausted. Previous walks the same order backwards.</string>
             </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>40</width>
-              <height>5</height>
-             </size>
+            <property name="text">
+             <string>Next/Previous continue into other folders</string>
             </property>
-           </spacer>
+            <property name="checked">
+             <bool>false</bool>
+            </property>
+           </widget>
           </item>
           <item row="8" column="0">
            <widget class="QLabel" name="label_4">

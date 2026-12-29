@@ -190,6 +190,10 @@ void QVOptionsDialog::syncSettings(bool defaults, bool makeConnections)
     syncCheckbox(ui->ctrlDragCheckbox, "ctrldragwindow", defaults, makeConnections);
     // menubarenabled
     syncCheckbox(ui->menubarCheckbox, "menubarenabled", defaults, makeConnections);
+    // folderbarenabled
+    syncCheckbox(ui->folderBarCheckbox, "folderbarenabled", defaults, makeConnections);
+    // alwaysshowupbutton
+    syncCheckbox(ui->alwaysUpCheckbox, "alwaysshowupbutton", defaults, makeConnections);
     // fullscreendetails
     syncCheckbox(ui->detailsInFullscreen, "fullscreendetails", defaults, makeConnections);
     // filteringenabled
@@ -225,6 +229,8 @@ void QVOptionsDialog::syncSettings(bool defaults, bool makeConnections)
     syncComboBox(ui->preloadingComboBox, "preloadingmode", defaults, makeConnections);
     // loopfolders
     syncCheckbox(ui->loopFoldersCheckbox, "loopfoldersenabled", defaults, makeConnections);
+    // nextprevacrossfolders
+    syncCheckbox(ui->acrossFoldersCheckbox, "nextprevacrossfolders", defaults, makeConnections);
     // slideshowreversed
     syncComboBox(ui->slideshowDirectionComboBox, "slideshowreversed", defaults, makeConnections);
     // slideshowtimer

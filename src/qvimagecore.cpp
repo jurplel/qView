@@ -71,11 +71,7 @@ void QVImageCore::loadFile(const QString &fileName, bool isReloading)
     sanitaryFileName = fileInfo.absoluteFilePath();
 
     if (fileInfo.isDir()) {
-        updateFolderInfo(sanitaryFileName);
-        if (currentFileDetails.folderFileInfoList.isEmpty())
-            closeImage();
-        else
-            loadFile(currentFileDetails.folderFileInfoList.at(0).absoluteFilePath);
+        loadFolder(sanitaryFileName);
         return;
     }
 
@@ -232,6 +228,17 @@ void QVImageCore::loadPixmap(const ReadData &readData)
     emit fileChanged();
 
     requestCaching();
+}
+
+void QVImageCore::loadFolder(const QString &dirPath, bool lastFile)
+{
+    updateFolderInfo(dirPath);
+    const auto &fileList = currentFileDetails.folderFileInfoList;
+    if (fileList.isEmpty()) {
+        closeImage();
+        return;
+    }
+    loadFile((lastFile ? fileList.last() : fileList.first()).absoluteFilePath);
 }
 
 void QVImageCore::closeImage()

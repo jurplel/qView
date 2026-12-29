@@ -32,6 +32,8 @@
 #include <QNetworkRequest>
 #include <QNetworkReply>
 #include <QTemporaryFile>
+#include <QHBoxLayout>
+#include <QStorageInfo>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
@@ -49,9 +51,54 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     justLaunchedWithImage = false;
     storedWindowState = Qt::WindowNoState;
 
-    // Initialize graphicsviewkDefaultBufferAlignment
+    // Folder navigation bar across the top
+    folderBar = new QVFolderBar(this);
+    centralWidget()->layout()->addWidget(folderBar);
+    connect(folderBar, &QVFolderBar::folderActivated, this, &MainWindow::openFolder);
+
+    // Initialize graphicsview
     graphicsView = new QVGraphicsView(this);
     centralWidget()->layout()->addWidget(graphicsView);
+
+    // Full folder list, shown instead of the image when a folder has no images
+    folderList = new QVFolderList(this);
+    folderList->hide();
+    centralWidget()->layout()->addWidget(folderList);
+    connect(folderList, &QVFolderList::folderActivated, this, &MainWindow::openFolder);
+
+    // Small Up button floating over the image's top-left corner, for when the folders
+    // header is hidden but the user still wants one-click access to the parent folder
+    upOverlay = new QWidget(graphicsView);
+    upOverlay->setObjectName("upOverlay");
+    upOverlay->setCursor(Qt::ArrowCursor);
+    upOverlay->setStyleSheet(
+            "#upOverlay { background: rgba(0, 0, 0, 120); border: 1px solid rgba(255, 255, 255, 70);"
+            " border-radius: 5px; }"
+            "#upOverlay QLabel { color: white; background: transparent; padding: 0 6px 0 2px; }"
+            "#upOverlay QToolButton { background: transparent; border: none; border-radius: 4px; }"
+            "#upOverlay QToolButton:hover { background: rgba(255, 255, 255, 60); }"
+            "#upOverlay QToolButton:pressed { background: rgba(255, 255, 255, 110); }");
+    auto *overlayLayout = new QHBoxLayout(upOverlay);
+    overlayLayout->setContentsMargins(2, 2, 2, 2);
+    overlayLayout->setSpacing(0);
+    upOverlayButton = new QToolButton(upOverlay);
+    upOverlayButton->setIcon(style()->standardIcon(QStyle::SP_FileDialogToParent));
+    upOverlayButton->setToolTip(tr("Go to the parent folder"));
+    upOverlayButton->setFocusPolicy(Qt::NoFocus);
+    upOverlayButton->setFixedSize(24, 24);
+    upOverlayButton->setIconSize(QSize(18, 18));
+    overlayLayout->addWidget(upOverlayButton);
+    upOverlayLabel = new QLabel(upOverlay);
+    upOverlayLabel->setTextInteractionFlags(Qt::NoTextInteraction);
+    overlayLayout->addWidget(upOverlayLabel);
+    upOverlay->move(6, 6);
+    upOverlay->hide();
+    connect(upOverlayButton, &QToolButton::clicked, this, [this]() {
+        const QString current = folderBar->getCurrentPath();
+        const QString parent = folderBar->parentPath(current);
+        if (parent != current)
+            openFolder(parent);
+    });
 
     // Hide fullscreen label by default
     ui->fullscreenLabel->hide();
@@ -89,6 +136,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     contextMenu->addMenu(actionManager.buildRecentsMenu(true, contextMenu));
     contextMenu->addMenu(actionManager.buildOpenWithMenu(contextMenu));
     actionManager.addCloneOfAction(contextMenu, "opencontainingfolder");
+    folderNavMenu = new QMenu(tr("Folder &Navigation"), contextMenu);
+    folderNavMenu->setIcon(QIcon::fromTheme("folder"));
+    connect(folderNavMenu, &QMenu::aboutToShow, this, &MainWindow::populateFolderNavMenu);
+    contextMenu->addMenu(folderNavMenu);
+    actionManager.addCloneOfAction(contextMenu, "togglefolderbar");
     actionManager.addCloneOfAction(contextMenu, "showfileinfo");
     contextMenu->addSeparator();
     actionManager.addCloneOfAction(contextMenu, "rename");
@@ -318,10 +370,19 @@ void MainWindow::fullscreenChanged()
     ui->fullscreenLabel->setVisible(
             isFullscreen
             && qvApp->getSettingsManager().getBool(SettingsManager::Setting::FullScreenDetails));
+    updateFolderBar();
 }
 
 void MainWindow::openFile(const QString &fileName)
 {
+    // Opening a folder goes through the same path as the folders header, so a folder
+    // without images shows the folder list instead of an empty window
+    const QFileInfo info(fileName);
+    if (info.isDir()) {
+        openFolder(info.absoluteFilePath());
+        return;
+    }
+
     graphicsView->loadFile(fileName);
     cancelSlideshow();
 }
@@ -344,6 +405,9 @@ void MainWindow::settingsUpdated()
     menuBarEnabled = true;
 #endif
     menuBar()->setVisible(menuBarEnabled);
+
+    // folderbarenabled
+    updateFolderBar();
 
 #ifdef COCOA_LOADED
     // titlebaralwaysdark/hidetitlebar
@@ -400,6 +464,15 @@ void MainWindow::fileChanged()
     updateWindowTitle();
     updateWindowFilePath();
 
+    // Point the folder bar at the loaded file's folder
+    const QString loadedDir = getCurrentFileDetails().fileInfo.absolutePath();
+    if (!getCurrentFileDetails().fileInfo.filePath().isEmpty() && !loadedDir.isEmpty()) {
+        folderBar->setCurrentPath(loadedDir);
+        // A real file is on screen again, so make sure the image view is what shows
+        hideFolderList();
+    }
+    updateFolderBar();
+
     // repaint to handle error message
     update();
 }
@@ -424,7 +497,11 @@ void MainWindow::disableActions()
                     clone->setEnabled(!lastDeletedFiles.isEmpty()
                                       && !lastDeletedFiles.top().pathInTrash.isEmpty());
                 } else if (cloneData.last() == "folderdisable") {
-                    clone->setEnabled(!getCurrentFileDetails().folderFileInfoList.isEmpty());
+                    const bool browsingFolders = !folderList->isHidden()
+                            && qvApp->getSettingsManager().getBool(
+                                    SettingsManager::Setting::NextPrevAcrossFolders);
+                    clone->setEnabled(!getCurrentFileDetails().folderFileInfoList.isEmpty()
+                                      || browsingFolders);
                 } else if (cloneData.last() == "windowdisable") {
                     clone->setEnabled(true);
                 }
@@ -572,6 +649,9 @@ void MainWindow::setWindowSize()
 
     if (menuBar()->isVisible())
         extraWidgetsSize.rheight() += menuBar()->height();
+
+    if (folderBar->isVisible())
+        extraWidgetsSize.rheight() += folderBar->height();
 
     const int titlebarOverlap = getTitlebarOverlap();
     if (titlebarOverlap != 0)
@@ -1034,12 +1114,126 @@ void MainWindow::firstFile()
 
 void MainWindow::previousFile()
 {
+    if (stepAcrossFolders(false))
+        return;
     graphicsView->goToFile(QVGraphicsView::GoToFileMode::previous);
 }
 
 void MainWindow::nextFile()
 {
+    if (stepAcrossFolders(true))
+        return;
     graphicsView->goToFile(QVGraphicsView::GoToFileMode::next);
+}
+
+bool MainWindow::stepAcrossFolders(bool forward)
+{
+    if (!qvApp->getSettingsManager().getBool(SettingsManager::Setting::NextPrevAcrossFolders))
+        return false;
+
+    const auto &details = getCurrentFileDetails();
+    const int count = details.folderFileInfoList.size();
+    QString fromDir;
+
+    if (count == 0) {
+        // Nothing loaded: only step if we are browsing a folder in the folder list
+        if (folderList->isHidden())
+            return false;
+        fromDir = folderBar->getCurrentPath();
+    } else {
+        const int index = details.loadedIndexInFolder;
+        const bool atEdge = forward ? (index >= count - 1) : (index <= 0);
+        if (!atEdge)
+            return false;
+        fromDir = details.fileInfo.absolutePath();
+    }
+
+    const QString target = findAdjacentFolderWithImages(fromDir, forward);
+    if (target.isEmpty())
+        return false;
+
+    folderBar->setCurrentPath(target);
+    updateFolderBar();
+    hideFolderList();
+    // Going backwards lands on the previous folder's last image
+    graphicsView->loadFolder(target, !forward);
+    return true;
+}
+
+QString MainWindow::findAdjacentFolderWithImages(const QString &fromDir, bool forward) const
+{
+    // Pre-order traversal: a folder's images come first, then each subfolder in turn.
+    // Forward: first subfolder, else next sibling, else climb and try the parent's next
+    // sibling. Backward: previous sibling's deepest last descendant, else the parent.
+    // Bounded so a huge image-less tree can't stall the UI.
+    constexpr int maxVisits = 300;
+    QString dir = fromDir;
+
+    // Paths come from QDir and QFileInfo alike, so compare them case-insensitively on
+    // Windows rather than trusting exact spelling
+    const auto indexOfPath = [](const QStringList &list, const QString &path) {
+#ifdef Q_OS_WIN
+        const Qt::CaseSensitivity cs = Qt::CaseInsensitive;
+#else
+        const Qt::CaseSensitivity cs = Qt::CaseSensitive;
+#endif
+        for (int i = 0; i < list.size(); ++i) {
+            if (QDir::cleanPath(list.at(i)).compare(QDir::cleanPath(path), cs) == 0)
+                return i;
+        }
+        return -1;
+    };
+
+    for (int visits = 0; visits < maxVisits; ++visits) {
+        QString candidate;
+
+        if (forward) {
+            const QStringList children = folderBar->listSubfolders(dir);
+            if (!children.isEmpty()) {
+                candidate = children.first();
+            } else {
+                // Climb until some ancestor has a later sibling for us
+                QString current = dir;
+                while (candidate.isEmpty()) {
+                    const QString parent = folderBar->parentPath(current);
+                    if (parent == current)
+                        return QString();
+                    const QStringList siblings = folderBar->listSubfolders(parent);
+                    const int pos = indexOfPath(siblings, current);
+                    if (pos >= 0 && pos + 1 < siblings.size())
+                        candidate = siblings.at(pos + 1);
+                    else
+                        current = parent;
+                }
+            }
+        } else {
+            const QString parent = folderBar->parentPath(dir);
+            if (parent == dir)
+                return QString();
+            const QStringList siblings = folderBar->listSubfolders(parent);
+            const int pos = indexOfPath(siblings, dir);
+            if (pos > 0) {
+                // Descend to the deepest last folder of the previous sibling
+                candidate = siblings.at(pos - 1);
+                for (int depth = 0; depth < 64; ++depth) {
+                    const QStringList children = folderBar->listSubfolders(candidate);
+                    if (children.isEmpty())
+                        break;
+                    candidate = children.last();
+                }
+            } else {
+                candidate = parent;
+            }
+        }
+
+        if (candidate.isEmpty())
+            return QString();
+        if (!graphicsView->getCompatibleFiles(candidate).isEmpty())
+            return candidate;
+        dir = candidate;
+    }
+
+    return QString();
 }
 
 void MainWindow::lastFile()
@@ -1187,6 +1381,152 @@ void MainWindow::toggleFullScreen()
     }
 
     setUpdatesEnabled(true);
+}
+
+void MainWindow::toggleFolderBar()
+{
+    // Flip relative to what is currently showing, so the menu item always does what it says
+    folderBarMode = folderBar->isHidden() ? FolderBarMode::ForcedOn : FolderBarMode::ForcedOff;
+    updateFolderBar();
+}
+
+void MainWindow::updateFolderBar()
+{
+    const bool isFullscreen = windowState().testFlag(Qt::WindowFullScreen);
+
+    bool shouldShow = false;
+    switch (folderBarMode) {
+    case FolderBarMode::ForcedOn:
+        shouldShow = true;
+        break;
+    case FolderBarMode::ForcedOff:
+        shouldShow = false;
+        break;
+    case FolderBarMode::Auto:
+        // Show by default only when the setting allows it and there are folders to show
+        shouldShow = qvApp->getSettingsManager().getBool(SettingsManager::Setting::FolderBarEnabled)
+                && folderBar->hasSubfolders();
+        break;
+    }
+
+    // The folder list carries its own breadcrumb and Up, so the strip steps aside for it
+    const bool visible = shouldShow && !isFullscreen && folderList->isHidden();
+    folderBar->setVisible(visible);
+
+    updateUpOverlayButton();
+
+    const auto toggleActions = qvApp->getActionManager().getAllClonesOfAction("togglefolderbar", this);
+    for (const auto &action : toggleActions) {
+        action->setText(visible ? tr("Hide Folders &Header") : tr("Show Folders &Header"));
+        action->setEnabled(!isFullscreen);
+    }
+}
+
+void MainWindow::updateUpOverlayButton()
+{
+    const bool wanted = qvApp->getSettingsManager().getBool(SettingsManager::Setting::AlwaysShowUpButton);
+    const QString current = folderBar->getCurrentPath();
+    const bool hasParent = folderBar->parentPath(current) != current;
+    // Only needed when neither the header nor the folder list offers an Up control
+    const bool visible = wanted && folderBar->isHidden() && folderList->isHidden();
+    if (visible) {
+        upOverlayButton->setEnabled(hasParent);
+        // Just the current folder's own name, not the whole trail
+        QString name = current.isEmpty() ? tr("Computer") : QFileInfo(current).fileName();
+        if (name.isEmpty()) {
+            name = QDir::toNativeSeparators(current);
+#ifdef Q_OS_WIN
+            QStorageInfo storage(current);
+            if (!storage.name().isEmpty())
+                name = QStringLiteral("%1 (%2)").arg(storage.name(), name);
+#endif
+        }
+        upOverlayLabel->setText(name);
+        upOverlayLabel->setToolTip(current.isEmpty() ? tr("Computer")
+                                                     : QDir::toNativeSeparators(current));
+        upOverlay->adjustSize();
+    }
+    upOverlay->setVisible(visible);
+    if (visible)
+        upOverlay->raise();
+}
+
+void MainWindow::populateFolderNavMenu()
+{
+    folderNavMenu->clear();
+
+    const QString currentPath = folderBar->getCurrentPath();
+    const QString parentPath = folderBar->parentPath(currentPath);
+
+    // Every action gets a data key so the context menu's triggered handler can ignore it
+    auto *upAction = folderNavMenu->addAction(style()->standardIcon(QStyle::SP_FileDialogToParent),
+                                              tr("&Up"));
+    upAction->setData({ "foldernav" });
+    upAction->setEnabled(parentPath != currentPath);
+    connect(upAction, &QAction::triggered, this, [this, parentPath]() { openFolder(parentPath); });
+
+    folderNavMenu->addSeparator();
+
+    const QStringList subfolders = folderBar->listSubfolders(currentPath);
+    if (subfolders.isEmpty()) {
+        auto *emptyAction = folderNavMenu->addAction(tr("No subfolders"));
+        emptyAction->setData({ "foldernav" });
+        emptyAction->setEnabled(false);
+        return;
+    }
+
+    const QIcon folderIcon = style()->standardIcon(QStyle::SP_DirIcon);
+    for (const auto &subfolder : subfolders) {
+        QString name = QFileInfo(subfolder).fileName();
+        if (name.isEmpty())
+            name = QDir::toNativeSeparators(subfolder);
+        auto *action = folderNavMenu->addAction(folderIcon, name);
+        action->setData({ "foldernav" });
+        connect(action, &QAction::triggered, this, [this, subfolder]() { openFolder(subfolder); });
+    }
+}
+
+void MainWindow::openFolder(const QString &dirPath)
+{
+    // Show the folder in the bar right away so empty folders can still be browsed
+    folderBar->setCurrentPath(dirPath);
+    updateFolderBar();
+
+    // No images to show: close whatever is open and present the folder's contents
+    // instead, so navigation can continue until a folder with images is reached.
+    // This happens regardless of whether the folders header is enabled.
+    if (dirPath.isEmpty() || graphicsView->getCompatibleFiles(dirPath).isEmpty()) {
+        showFolderList(dirPath);
+        return;
+    }
+
+    hideFolderList();
+    graphicsView->loadFolder(dirPath);
+    cancelSlideshow();
+}
+
+void MainWindow::showFolderList(const QString &dirPath)
+{
+    folderList->setFolder(dirPath, folderBar->parentPath(dirPath),
+                          folderBar->listSubfolders(dirPath));
+    folderList->show();
+    graphicsView->hide();
+    updateFolderBar();
+
+    cancelSlideshow();
+    if (getCurrentFileDetails().isPixmapLoaded || getCurrentFileDetails().isMovieLoaded)
+        graphicsView->closeImage();
+    // Next/Previous may stay enabled for stepping across folders from here
+    disableActions();
+}
+
+void MainWindow::hideFolderList()
+{
+    if (folderList->isHidden())
+        return;
+    folderList->hide();
+    graphicsView->show();
+    updateFolderBar();
 }
 
 int MainWindow::getTitlebarOverlap() const
