@@ -55,6 +55,10 @@ public:
         return imageCore.getCurrentFileDetails();
     }
     const QPixmap &getLoadedPixmap() const { return imageCore.getLoadedPixmap(); }
+    QList<QVImageCore::CompatibleFile> getCompatibleFiles(const QString &dirPath) const
+    {
+        return imageCore.getCompatibleFiles(dirPath);
+    }
     const QMovie &getLoadedMovie() const { return imageCore.getLoadedMovie(); }
 
 signals:

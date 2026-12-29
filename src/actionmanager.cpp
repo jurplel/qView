@@ -256,6 +256,7 @@ QMenu *ActionManager::buildViewMenu(bool addIcon, QWidget *parent)
     addCloneOfAction(viewMenu, "mirror");
     addCloneOfAction(viewMenu, "flip");
     viewMenu->addSeparator();
+    addCloneOfAction(viewMenu, "togglefolderbar");
     addCloneOfAction(viewMenu, "fullscreen");
 
     menuCloneLibrary.insert(viewMenu->menuAction()->data().toString(), viewMenu);
@@ -605,6 +606,8 @@ void ActionManager::actionTriggered(QAction *triggeredAction, MainWindow *releva
         relevantWindow->flip();
     } else if (key == "fullscreen") {
         relevantWindow->toggleFullScreen();
+    } else if (key == "togglefolderbar") {
+        relevantWindow->toggleFolderBar();
     } else if (key == "firstfile") {
         relevantWindow->firstFile();
     } else if (key == "previousfile") {
@@ -749,6 +752,10 @@ void ActionManager::initializeActionLibrary()
     auto *toggleTitlebarAction = new QAction(tr("Hide Title&bar"));
     toggleTitlebarAction->setData({ "windowdisable" });
     actionLibrary.insert("toggletitlebar", toggleTitlebarAction);
+
+    auto *toggleFolderBarAction = new QAction(QIcon::fromTheme("folder"), tr("Show Folders &Header"));
+    toggleFolderBarAction->setData({ "windowdisable" });
+    actionLibrary.insert("togglefolderbar", toggleFolderBarAction);
 
     auto *fullScreenAction =
             new QAction(QIcon::fromTheme("view-fullscreen"), tr("Enter F&ull Screen"));

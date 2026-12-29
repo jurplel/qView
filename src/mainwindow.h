@@ -5,6 +5,7 @@
 #include "qvimagecore.h"
 #include "qvgraphicsview.h"
 #include "openwith.h"
+#include "qvfolderbar.h"
 
 #include <QMainWindow>
 #include <QShortcut>
@@ -115,6 +116,14 @@ public:
 
     void toggleFullScreen();
 
+    void toggleFolderBar();
+
+    void openFolder(const QString &dirPath);
+
+    void updateFolderBar();
+
+    void populateFolderNavMenu();
+
     int getTitlebarOverlap() const;
 
     const QVImageCore::FileDetails &getCurrentFileDetails() const
@@ -161,6 +170,13 @@ protected slots:
 private:
     Ui::MainWindow *ui;
     QVGraphicsView *graphicsView;
+    QVFolderBar *folderBar;
+
+    // Per-window override of the folder bar's default visibility
+    enum class FolderBarMode { Auto, ForcedOn, ForcedOff };
+    FolderBarMode folderBarMode = FolderBarMode::Auto;
+
+    QMenu *folderNavMenu;
 
     QMenu *contextMenu;
     QMenu *virtualMenu;

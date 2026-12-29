@@ -26,6 +26,7 @@ public:
         ForceDarkMode,
         QuitOnLastWindow,
         MenuBarEnabled,
+        FolderBarEnabled,
         FullScreenDetails,
         CtrlDragWindow,
         // Image settings

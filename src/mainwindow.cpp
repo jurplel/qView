@@ -49,7 +49,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     justLaunchedWithImage = false;
     storedWindowState = Qt::WindowNoState;
 
-    // Initialize graphicsviewkDefaultBufferAlignment
+    // Folder navigation bar across the top
+    folderBar = new QVFolderBar(this);
+    centralWidget()->layout()->addWidget(folderBar);
+    connect(folderBar, &QVFolderBar::folderActivated, this, &MainWindow::openFolder);
+
+    // Initialize graphicsview
     graphicsView = new QVGraphicsView(this);
     centralWidget()->layout()->addWidget(graphicsView);
 
@@ -89,6 +94,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     contextMenu->addMenu(actionManager.buildRecentsMenu(true, contextMenu));
     contextMenu->addMenu(actionManager.buildOpenWithMenu(contextMenu));
     actionManager.addCloneOfAction(contextMenu, "opencontainingfolder");
+    folderNavMenu = new QMenu(tr("Folder &Navigation"), contextMenu);
+    folderNavMenu->setIcon(QIcon::fromTheme("folder"));
+    connect(folderNavMenu, &QMenu::aboutToShow, this, &MainWindow::populateFolderNavMenu);
+    contextMenu->addMenu(folderNavMenu);
+    actionManager.addCloneOfAction(contextMenu, "togglefolderbar");
     actionManager.addCloneOfAction(contextMenu, "showfileinfo");
     contextMenu->addSeparator();
     actionManager.addCloneOfAction(contextMenu, "rename");
@@ -318,6 +328,7 @@ void MainWindow::fullscreenChanged()
     ui->fullscreenLabel->setVisible(
             isFullscreen
             && qvApp->getSettingsManager().getBool(SettingsManager::Setting::FullScreenDetails));
+    updateFolderBar();
 }
 
 void MainWindow::openFile(const QString &fileName)
@@ -344,6 +355,9 @@ void MainWindow::settingsUpdated()
     menuBarEnabled = true;
 #endif
     menuBar()->setVisible(menuBarEnabled);
+
+    // folderbarenabled
+    updateFolderBar();
 
 #ifdef COCOA_LOADED
     // titlebaralwaysdark/hidetitlebar
@@ -399,6 +413,12 @@ void MainWindow::fileChanged()
         refreshProperties();
     updateWindowTitle();
     updateWindowFilePath();
+
+    // Point the folder bar at the loaded file's folder
+    const QString loadedDir = getCurrentFileDetails().fileInfo.absolutePath();
+    if (!getCurrentFileDetails().fileInfo.filePath().isEmpty() && !loadedDir.isEmpty())
+        folderBar->setCurrentPath(loadedDir);
+    updateFolderBar();
 
     // repaint to handle error message
     update();
@@ -572,6 +592,9 @@ void MainWindow::setWindowSize()
 
     if (menuBar()->isVisible())
         extraWidgetsSize.rheight() += menuBar()->height();
+
+    if (folderBar->isVisible())
+        extraWidgetsSize.rheight() += folderBar->height();
 
     const int titlebarOverlap = getTitlebarOverlap();
     if (titlebarOverlap != 0)
@@ -1187,6 +1210,95 @@ void MainWindow::toggleFullScreen()
     }
 
     setUpdatesEnabled(true);
+}
+
+void MainWindow::toggleFolderBar()
+{
+    // Flip relative to what is currently showing, so the menu item always does what it says
+    folderBarMode = folderBar->isHidden() ? FolderBarMode::ForcedOn : FolderBarMode::ForcedOff;
+    updateFolderBar();
+}
+
+void MainWindow::updateFolderBar()
+{
+    const bool isFullscreen = windowState().testFlag(Qt::WindowFullScreen);
+
+    bool shouldShow = false;
+    switch (folderBarMode) {
+    case FolderBarMode::ForcedOn:
+        shouldShow = true;
+        break;
+    case FolderBarMode::ForcedOff:
+        shouldShow = false;
+        break;
+    case FolderBarMode::Auto:
+        // Show by default only when the setting allows it and there are folders to show
+        shouldShow = qvApp->getSettingsManager().getBool(SettingsManager::Setting::FolderBarEnabled)
+                && folderBar->hasSubfolders();
+        break;
+    }
+
+    const bool visible = shouldShow && !isFullscreen;
+    folderBar->setVisible(visible);
+
+    const auto toggleActions = qvApp->getActionManager().getAllClonesOfAction("togglefolderbar", this);
+    for (const auto &action : toggleActions) {
+        action->setText(visible ? tr("Hide Folders &Header") : tr("Show Folders &Header"));
+        action->setEnabled(!isFullscreen);
+    }
+}
+
+void MainWindow::populateFolderNavMenu()
+{
+    folderNavMenu->clear();
+
+    const QString currentPath = folderBar->getCurrentPath();
+    const QString parentPath = folderBar->parentPath(currentPath);
+
+    // Every action gets a data key so the context menu's triggered handler can ignore it
+    auto *upAction = folderNavMenu->addAction(style()->standardIcon(QStyle::SP_FileDialogToParent),
+                                              tr("&Up"));
+    upAction->setData({ "foldernav" });
+    upAction->setEnabled(parentPath != currentPath);
+    connect(upAction, &QAction::triggered, this, [this, parentPath]() { openFolder(parentPath); });
+
+    folderNavMenu->addSeparator();
+
+    const QStringList subfolders = folderBar->listSubfolders(currentPath);
+    if (subfolders.isEmpty()) {
+        auto *emptyAction = folderNavMenu->addAction(tr("No subfolders"));
+        emptyAction->setData({ "foldernav" });
+        emptyAction->setEnabled(false);
+        return;
+    }
+
+    const QIcon folderIcon = style()->standardIcon(QStyle::SP_DirIcon);
+    for (const auto &subfolder : subfolders) {
+        QString name = QFileInfo(subfolder).fileName();
+        if (name.isEmpty())
+            name = QDir::toNativeSeparators(subfolder);
+        auto *action = folderNavMenu->addAction(folderIcon, name);
+        action->setData({ "foldernav" });
+        connect(action, &QAction::triggered, this, [this, subfolder]() { openFolder(subfolder); });
+    }
+}
+
+void MainWindow::openFolder(const QString &dirPath)
+{
+    // Show the folder in the bar right away so empty folders can still be browsed
+    folderBar->setCurrentPath(dirPath);
+    updateFolderBar();
+
+    if (dirPath.isEmpty())
+        return;
+
+    // Only load when the folder actually contains something we can show; otherwise
+    // keep the current image and just let the user keep navigating
+    if (graphicsView->getCompatibleFiles(dirPath).isEmpty())
+        return;
+
+    graphicsView->loadFile(dirPath);
+    cancelSlideshow();
 }
 
 int MainWindow::getTitlebarOverlap() const

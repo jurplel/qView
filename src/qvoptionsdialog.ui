@@ -329,6 +329,19 @@
             </property>
            </widget>
           </item>
+          <item row="16" column="1">
+           <widget class="QCheckBox" name="folderBarCheckbox">
+            <property name="toolTip">
+             <string>Show the folders header across the top of the window by default whenever the current folder has subfolders. It can always be toggled from the right-click menu.</string>
+            </property>
+            <property name="text">
+             <string>Show folders header when subfolders are present</string>
+            </property>
+            <property name="checked">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
           <item row="15" column="1">
            <widget class="QCheckBox" name="ctrlDragCheckbox">
             <property name="toolTip">
