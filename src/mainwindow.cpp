@@ -375,6 +375,14 @@ void MainWindow::fullscreenChanged()
 
 void MainWindow::openFile(const QString &fileName)
 {
+    // Opening a folder goes through the same path as the folders header, so a folder
+    // without images shows the folder list instead of an empty window
+    const QFileInfo info(fileName);
+    if (info.isDir()) {
+        openFolder(info.absoluteFilePath());
+        return;
+    }
+
     graphicsView->loadFile(fileName);
     cancelSlideshow();
 }
@@ -1401,7 +1409,8 @@ void MainWindow::updateFolderBar()
         break;
     }
 
-    const bool visible = shouldShow && !isFullscreen;
+    // The folder list carries its own breadcrumb and Up, so the strip steps aside for it
+    const bool visible = shouldShow && !isFullscreen && folderList->isHidden();
     folderBar->setVisible(visible);
 
     updateUpOverlayButton();
@@ -1502,7 +1511,7 @@ void MainWindow::showFolderList(const QString &dirPath)
                           folderBar->listSubfolders(dirPath));
     folderList->show();
     graphicsView->hide();
-    updateUpOverlayButton();
+    updateFolderBar();
 
     cancelSlideshow();
     if (getCurrentFileDetails().isPixmapLoaded || getCurrentFileDetails().isMovieLoaded)
@@ -1517,7 +1526,7 @@ void MainWindow::hideFolderList()
         return;
     folderList->hide();
     graphicsView->show();
-    updateUpOverlayButton();
+    updateFolderBar();
 }
 
 int MainWindow::getTitlebarOverlap() const

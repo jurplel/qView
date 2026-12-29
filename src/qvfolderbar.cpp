@@ -17,20 +17,50 @@
 #include <QTimer>
 #include <QStorageInfo>
 
-QVFolderBar::QVFolderBar(QWidget *parent)
-    : QWidget(parent), subfoldersPresent(false), upButton(nullptr), scrollArea(nullptr), rowWidget(nullptr),
-      rowLayout(nullptr), currentCrumb(nullptr), lastViewportWidth(0)
+// Dark, flat look shared with the overlay Up pill in the main window
+static const char *const kFolderBarStyle =
+        "#folderBar { background: black; }"
+        "#folderBar QScrollArea, #folderBar QScrollArea > QWidget > QWidget { background: transparent; }"
+        "#folderBar QToolButton { color: rgba(255, 255, 255, 200); background: transparent;"
+        " border: none; border-radius: 4px; padding: 3px 6px; }"
+        "#folderBar QToolButton:hover { background: rgba(255, 255, 255, 40); color: white; }"
+        "#folderBar QToolButton:pressed { background: rgba(255, 255, 255, 90); }"
+        "#folderBar QToolButton:disabled { color: rgba(255, 255, 255, 70); }"
+        "#folderBar QToolButton::menu-indicator { image: none; }"
+        "#folderBar QToolButton[crumbArrow=\"true\"] { color: rgba(255, 255, 255, 110); padding: 3px 1px; }"
+        "#folderBar QToolButton[currentCrumb=\"true\"] { color: white; font-weight: bold; }"
+        "#folderBar QLabel { color: rgba(255, 255, 255, 110); background: transparent; }"
+        "#folderBar QFrame[barSeparator=\"true\"] { background: rgba(255, 255, 255, 50);"
+        " border: none; max-width: 1px; min-width: 1px; margin: 5px 4px; }"
+        "#folderBar QMenu { background: #202020; color: white; border: 1px solid rgba(255, 255, 255, 60); }"
+        "#folderBar QMenu::item:selected { background: rgba(255, 255, 255, 50); }"
+        "#folderBar QMenu::item:disabled { color: rgba(255, 255, 255, 90); }";
+
+static QFrame *makeSeparator(QWidget *parent)
 {
+    auto *separator = new QFrame(parent);
+    separator->setProperty("barSeparator", true);
+    separator->setFrameShape(QFrame::NoFrame);
+    return separator;
+}
+
+QVFolderBar::QVFolderBar(QWidget *parent)
+    : QWidget(parent), subfoldersPresent(false), showChips(true), upButton(nullptr),
+      scrollArea(nullptr), rowWidget(nullptr), rowLayout(nullptr), currentCrumb(nullptr),
+      lastViewportWidth(0)
+{
+    setObjectName("folderBar");
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setAutoFillBackground(true);
-    setBackgroundRole(QPalette::Window);
+    // Plain QWidget subclasses only honour stylesheet backgrounds with this attribute
+    setAttribute(Qt::WA_StyledBackground, true);
+    setStyleSheet(kFolderBarStyle);
 
     auto *outerLayout = new QHBoxLayout(this);
-    outerLayout->setContentsMargins(2, 1, 2, 1);
-    outerLayout->setSpacing(2);
+    outerLayout->setContentsMargins(4, 2, 4, 2);
+    outerLayout->setSpacing(0);
 
     upButton = new QToolButton(this);
-    upButton->setAutoRaise(true);
     upButton->setIcon(style()->standardIcon(QStyle::SP_FileDialogToParent));
     upButton->setText(tr("Up"));
     upButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -42,11 +72,7 @@ QVFolderBar::QVFolderBar(QWidget *parent)
             emit folderActivated(parent);
     });
     outerLayout->addWidget(upButton);
-
-    auto *separator = new QFrame(this);
-    separator->setFrameShape(QFrame::VLine);
-    separator->setFrameShadow(QFrame::Sunken);
-    outerLayout->addWidget(separator);
+    outerLayout->addWidget(makeSeparator(this));
 
     scrollArea = new QScrollArea(this);
     scrollArea->setFrameShape(QFrame::NoFrame);
@@ -71,12 +97,20 @@ QSize QVFolderBar::sizeHint() const
 {
     const int rowHeight = qMax(upButton->sizeHint().height(), rowWidget->sizeHint().height());
     const auto margins = contentsMargins();
-    return QSize(QWidget::sizeHint().width(), rowHeight + margins.top() + margins.bottom() + 2);
+    return QSize(QWidget::sizeHint().width(), rowHeight + margins.top() + margins.bottom() + 4);
 }
 
 QSize QVFolderBar::minimumSizeHint() const
 {
     return QSize(upButton->minimumSizeHint().width() * 3, sizeHint().height());
+}
+
+void QVFolderBar::setShowSubfolderChips(bool show)
+{
+    if (showChips == show)
+        return;
+    showChips = show;
+    rebuild();
 }
 
 QString QVFolderBar::parentPath(const QString &dirPath) const
@@ -131,6 +165,23 @@ QStringList QVFolderBar::listSubfolders(const QString &dirPath) const
     return result;
 }
 
+QString QVFolderBar::folderDisplayName(const QString &dirPath)
+{
+    if (dirPath.isEmpty())
+        return tr("Computer");
+    QString name = QFileInfo(dirPath).fileName();
+    if (!name.isEmpty())
+        return name;
+    // Roots have no file name; show the native form, e.g. "C:\", with the volume label
+    name = QDir::toNativeSeparators(dirPath);
+#ifdef Q_OS_WIN
+    QStorageInfo storage(dirPath);
+    if (!storage.name().isEmpty())
+        name = QStringLiteral("%1 (%2)").arg(storage.name(), name);
+#endif
+    return name;
+}
+
 void QVFolderBar::setCurrentPath(const QString &dirPath)
 {
     QString cleaned = dirPath;
@@ -149,11 +200,14 @@ void QVFolderBar::clearRow()
 {
     currentCrumb = nullptr;
     crumbWidgets.clear();
+    chipWidgets.clear();
     crumbNames.clear();
     crumbPaths.clear();
     while (QLayoutItem *item = rowLayout->takeAt(0)) {
-        if (QWidget *w = item->widget())
+        if (QWidget *w = item->widget()) {
+            w->hide();
             w->deleteLater();
+        }
         delete item;
     }
 }
@@ -162,17 +216,11 @@ QToolButton *QVFolderBar::makeCrumbButton(const QString &text, const QString &pa
                                           bool isCurrent)
 {
     auto *button = new QToolButton(rowWidget);
-    button->setAutoRaise(true);
     button->setText(text);
     button->setToolTip(path.isEmpty() ? tr("Computer") : QDir::toNativeSeparators(path));
     button->setFocusPolicy(Qt::NoFocus);
     button->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    if (isCurrent) {
-        QFont font = button->font();
-        font.setBold(true);
-        button->setFont(font);
-        button->setDown(false);
-    }
+    button->setProperty("currentCrumb", isCurrent);
     connect(button, &QToolButton::clicked, this, [this, path]() {
         if (path != currentPath)
             emit folderActivated(path);
@@ -183,13 +231,11 @@ QToolButton *QVFolderBar::makeCrumbButton(const QString &text, const QString &pa
 QToolButton *QVFolderBar::makeSubfolderMenuButton(const QString &path)
 {
     auto *button = new QToolButton(rowWidget);
-    button->setAutoRaise(true);
-    button->setArrowType(Qt::RightArrow);
+    button->setText(QStringLiteral("\u203A")); // ›
+    button->setProperty("crumbArrow", true);
     button->setPopupMode(QToolButton::InstantPopup);
     button->setFocusPolicy(Qt::NoFocus);
     button->setToolTip(tr("Show subfolders"));
-    // Hide the extra menu indicator; the arrow itself is the affordance
-    button->setStyleSheet("QToolButton::menu-indicator { image: none; }");
 
     auto *menu = new QMenu(button);
     connect(menu, &QMenu::aboutToShow, this, [this, menu, path]() {
@@ -211,10 +257,7 @@ void QVFolderBar::populateSubfolderMenu(QMenu *menu, const QString &path)
 
     const QIcon folderIcon = style()->standardIcon(QStyle::SP_DirIcon);
     for (const auto &subfolder : subfolders) {
-        QString name = QFileInfo(subfolder).fileName();
-        if (name.isEmpty())
-            name = QDir::toNativeSeparators(subfolder);
-        auto *action = menu->addAction(folderIcon, name);
+        auto *action = menu->addAction(folderIcon, folderDisplayName(subfolder));
         action->setCheckable(true);
         action->setChecked(currentPath.startsWith(subfolder, Qt::CaseInsensitive)
                            && (currentPath.length() == subfolder.length()
@@ -228,13 +271,33 @@ void QVFolderBar::populateSubfolderMenu(QMenu *menu, const QString &path)
 QToolButton *QVFolderBar::makeChipButton(const QString &text, const QString &path)
 {
     auto *button = new QToolButton(rowWidget);
-    button->setAutoRaise(true);
     button->setIcon(style()->standardIcon(QStyle::SP_DirIcon));
     button->setText(text);
     button->setToolTip(QDir::toNativeSeparators(path));
     button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     button->setFocusPolicy(Qt::NoFocus);
     connect(button, &QToolButton::clicked, this, [this, path]() { emit folderActivated(path); });
+    return button;
+}
+
+QToolButton *QVFolderBar::makeCollapsedCrumbButton(const QStringList &names,
+                                                   const QStringList &paths)
+{
+    auto *button = new QToolButton(rowWidget);
+    button->setText(QStringLiteral("\u00AB")); // «
+    button->setPopupMode(QToolButton::InstantPopup);
+    button->setFocusPolicy(Qt::NoFocus);
+    button->setToolTip(tr("Show parent folders"));
+
+    auto *menu = new QMenu(button);
+    const QIcon folderIcon = style()->standardIcon(QStyle::SP_DirIcon);
+    // Deepest ancestor first, like Explorer
+    for (int i = names.size() - 1; i >= 0; --i) {
+        const QString path = paths.at(i);
+        auto *action = menu->addAction(folderIcon, names.at(i));
+        connect(action, &QAction::triggered, this, [this, path]() { emit folderActivated(path); });
+    }
+    button->setMenu(menu);
     return button;
 }
 
@@ -273,18 +336,10 @@ void QVFolderBar::rebuild()
             else
                 accumulated += '/' + part;
 
-            QString displayName = part;
-#ifdef Q_OS_WIN
-            if (i == 0) {
-                // Show the volume label alongside the drive letter where available
-                QStorageInfo storage(accumulated);
-                const QString label = storage.name();
-                displayName = label.isEmpty() ? part : QStringLiteral("%1 (%2)").arg(label, part);
-            }
-#endif
-            segmentPaths << (QDir(accumulated).isRoot() ? QDir(accumulated).absolutePath()
-                                                        : accumulated);
-            segmentNames << displayName;
+            const QString path = QDir(accumulated).isRoot() ? QDir(accumulated).absolutePath()
+                                                            : accumulated;
+            segmentPaths << path;
+            segmentNames << folderDisplayName(path);
         }
     }
 
@@ -301,35 +356,26 @@ void QVFolderBar::rebuild()
         crumbWidgets << crumb << arrow;
     }
 
-    // Separator between the trail and the subfolder chips
-    auto *separator = new QFrame(rowWidget);
-    separator->setFrameShape(QFrame::VLine);
-    separator->setFrameShadow(QFrame::Sunken);
-    rowLayout->addSpacing(4);
-    rowLayout->addWidget(separator);
-    rowLayout->addSpacing(4);
-
     // Subfolders of the current folder
     const QStringList subfolders = listSubfolders(currentPath);
     subfoldersPresent = !subfolders.isEmpty();
-    if (subfolders.isEmpty()) {
-        auto *label = new QLabel(tr("No subfolders"), rowWidget);
-        label->setEnabled(false);
-        label->setContentsMargins(4, 0, 4, 0);
-        rowLayout->addWidget(label);
-    } else {
-        for (const auto &subfolder : subfolders) {
-            QString name = QFileInfo(subfolder).fileName();
-            if (name.isEmpty()) {
-                // Drive roots have no file name; show the native form, e.g. "C:\"
-                name = QDir::toNativeSeparators(subfolder);
-#ifdef Q_OS_WIN
-                QStorageInfo storage(subfolder);
-                if (!storage.name().isEmpty())
-                    name = QStringLiteral("%1 (%2)").arg(storage.name(), name);
-#endif
+
+    if (showChips) {
+        auto *separator = makeSeparator(rowWidget);
+        rowLayout->addWidget(separator);
+        chipWidgets << separator;
+
+        if (subfolders.isEmpty()) {
+            auto *label = new QLabel(tr("No subfolders"), rowWidget);
+            label->setContentsMargins(6, 0, 6, 0);
+            rowLayout->addWidget(label);
+            chipWidgets << label;
+        } else {
+            for (const auto &subfolder : subfolders) {
+                auto *chip = makeChipButton(folderDisplayName(subfolder), subfolder);
+                rowLayout->addWidget(chip);
+                chipWidgets << chip;
             }
-            rowLayout->addWidget(makeChipButton(name, subfolder));
         }
     }
 
@@ -344,32 +390,21 @@ void QVFolderBar::rebuild()
 
     collapseOverflowingCrumbs();
 
+    // Never let the scroll area squeeze the row narrower than its contents; it scrolls instead
+    rowLayout->activate();
+    rowWidget->setMinimumWidth(rowLayout->sizeHint().width());
+
     updateGeometry();
     // Scroll once the new widgets have been laid out
     QTimer::singleShot(0, this, &QVFolderBar::scrollToCurrentCrumb);
 }
 
-QToolButton *QVFolderBar::makeCollapsedCrumbButton(const QStringList &names,
-                                                   const QStringList &paths)
+int QVFolderBar::widthOf(const QList<QWidget *> &widgets) const
 {
-    auto *button = new QToolButton(rowWidget);
-    button->setAutoRaise(true);
-    button->setText(QStringLiteral("\u00AB"));
-    button->setPopupMode(QToolButton::InstantPopup);
-    button->setFocusPolicy(Qt::NoFocus);
-    button->setToolTip(tr("Show parent folders"));
-    button->setStyleSheet("QToolButton::menu-indicator { image: none; }");
-
-    auto *menu = new QMenu(button);
-    const QIcon folderIcon = style()->standardIcon(QStyle::SP_DirIcon);
-    // Deepest ancestor first, like Explorer
-    for (int i = names.size() - 1; i >= 0; --i) {
-        const QString path = paths.at(i);
-        auto *action = menu->addAction(folderIcon, names.at(i));
-        connect(action, &QAction::triggered, this, [this, path]() { emit folderActivated(path); });
-    }
-    button->setMenu(menu);
-    return button;
+    int total = 0;
+    for (const auto *w : widgets)
+        total += w->sizeHint().width() + rowLayout->spacing();
+    return total;
 }
 
 void QVFolderBar::collapseOverflowingCrumbs()
@@ -379,33 +414,44 @@ void QVFolderBar::collapseOverflowingCrumbs()
         return;
 
     rowLayout->activate();
-    if (rowWidget->sizeHint().width() <= available)
+
+    // Leave the trail as much room as it needs, but keep at least a third of the bar for
+    // the chips when there are any (they may still overflow and scroll; that's fine)
+    const int chipsWidth = widthOf(chipWidgets);
+    const int reservedForChips = qMin(chipsWidth, available / 3);
+    const int trailBudget = available - reservedForChips;
+
+    if (widthOf(crumbWidgets) <= trailBudget)
         return;
 
-    // Remove leading crumbs until the row fits or only the last two levels remain,
-    // then stand a single menu button in for everything that was removed
+    // Remove leading crumbs until the trail fits or only the last two levels remain,
+    // then stand a single « menu button in for everything that was removed
     QStringList hiddenNames;
     QStringList hiddenPaths;
+    QList<QWidget *> remaining = crumbWidgets;
+    const int collapsedWidth = 28;
     while (crumbPaths.size() - hiddenPaths.size() > 2
-           && rowWidget->sizeHint().width() > available) {
+           && widthOf(remaining) + collapsedWidth > trailBudget) {
         const int index = hiddenPaths.size();
         hiddenNames << crumbNames.at(index);
         hiddenPaths << crumbPaths.at(index);
         for (int k = 0; k < 2; ++k) {
             QWidget *w = crumbWidgets.at(index * 2 + k);
+            remaining.removeOne(w);
             rowLayout->removeWidget(w);
             w->hide();
             w->deleteLater();
         }
-        rowLayout->activate();
     }
 
     if (!hiddenPaths.isEmpty()) {
         auto *collapsed = makeCollapsedCrumbButton(hiddenNames, hiddenPaths);
         rowLayout->insertWidget(0, collapsed);
         collapsed->show();
-        rowLayout->activate();
+        remaining.prepend(collapsed);
     }
+    crumbWidgets = remaining;
+    rowLayout->activate();
 }
 
 void QVFolderBar::scrollToCurrentCrumb()

@@ -1,26 +1,43 @@
 #include "qvfolderlist.h"
+#include "qvfolderbar.h"
 
 #include <QLabel>
 #include <QListWidget>
 #include <QVBoxLayout>
 #include <QDir>
-#include <QFileInfo>
 #include <QStyle>
-#include <QStorageInfo>
+
+// Same dark, flat look as the folders header and the overlay Up pill
+static const char *const kFolderListStyle =
+        "#folderList { background: black; }"
+        "#folderList QLabel { color: rgba(255, 255, 255, 140); background: transparent; }"
+        "#folderList QListWidget { background: black; color: rgba(255, 255, 255, 210);"
+        " border: none; outline: none; }"
+        "#folderList QListWidget::item { padding: 6px 10px; border-radius: 5px; }"
+        "#folderList QListWidget::item:hover { background: rgba(255, 255, 255, 40); color: white; }"
+        "#folderList QListWidget::item:selected { background: rgba(255, 255, 255, 70); color: white; }";
 
 QVFolderList::QVFolderList(QWidget *parent) : QWidget(parent)
 {
+    setObjectName("folderList");
     setAutoFillBackground(true);
-    setBackgroundRole(QPalette::Base);
+    setAttribute(Qt::WA_StyledBackground, true);
+    setStyleSheet(kFolderListStyle);
 
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(8, 6, 8, 8);
-    layout->setSpacing(6);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
 
-    headerLabel = new QLabel(this);
-    headerLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    headerLabel->setWordWrap(true);
-    layout->addWidget(headerLabel);
+    // A real breadcrumb, like the strip, but without the subfolder chips since the
+    // list below already shows them
+    breadcrumb = new QVFolderBar(this);
+    breadcrumb->setShowSubfolderChips(false);
+    connect(breadcrumb, &QVFolderBar::folderActivated, this, &QVFolderList::folderActivated);
+    layout->addWidget(breadcrumb);
+
+    summaryLabel = new QLabel(this);
+    summaryLabel->setContentsMargins(12, 6, 12, 2);
+    layout->addWidget(summaryLabel);
 
     listWidget = new QListWidget(this);
     listWidget->setFlow(QListView::LeftToRight);
@@ -30,6 +47,7 @@ QVFolderList::QVFolderList(QWidget *parent) : QWidget(parent)
     listWidget->setIconSize(QSize(32, 32));
     listWidget->setSpacing(4);
     listWidget->setFrameShape(QFrame::NoFrame);
+    listWidget->setContentsMargins(8, 2, 8, 8);
     listWidget->setSelectionMode(QAbstractItemView::SingleSelection);
     listWidget->setEditTriggers(QAbstractItemView::NoEditTriggers);
     // Let right-clicks reach the main window's context menu
@@ -42,16 +60,15 @@ QVFolderList::QVFolderList(QWidget *parent) : QWidget(parent)
 void QVFolderList::setFolder(const QString &dirPath, const QString &parentPath,
                              const QStringList &subfolders)
 {
+    breadcrumb->setCurrentPath(dirPath);
     listWidget->clear();
 
-    const QString shownPath = dirPath.isEmpty() ? tr("Computer") : QDir::toNativeSeparators(dirPath);
     if (dirPath.isEmpty())
-        headerLabel->setText(tr("<b>%1</b>").arg(shownPath));
+        summaryLabel->setText(tr("Choose a drive"));
     else if (subfolders.isEmpty())
-        headerLabel->setText(tr("<b>%1</b><br>No images or subfolders here").arg(shownPath));
+        summaryLabel->setText(tr("No images or subfolders here"));
     else
-        headerLabel->setText(tr("<b>%1</b><br>No images here, %n subfolder(s)", "", subfolders.size())
-                                     .arg(shownPath));
+        summaryLabel->setText(tr("No images here, %n subfolder(s)", "", subfolders.size()));
 
     if (parentPath != dirPath) {
         auto *upItem = new QListWidgetItem(style()->standardIcon(QStyle::SP_FileDialogToParent),
@@ -63,16 +80,8 @@ void QVFolderList::setFolder(const QString &dirPath, const QString &parentPath,
 
     const QIcon folderIcon = style()->standardIcon(QStyle::SP_DirIcon);
     for (const auto &subfolder : subfolders) {
-        QString name = QFileInfo(subfolder).fileName();
-        if (name.isEmpty()) {
-            name = QDir::toNativeSeparators(subfolder);
-#ifdef Q_OS_WIN
-            QStorageInfo storage(subfolder);
-            if (!storage.name().isEmpty())
-                name = QStringLiteral("%1 (%2)").arg(storage.name(), name);
-#endif
-        }
-        auto *item = new QListWidgetItem(folderIcon, name, listWidget);
+        auto *item = new QListWidgetItem(folderIcon, QVFolderBar::folderDisplayName(subfolder),
+                                         listWidget);
         item->setData(Qt::UserRole, subfolder);
         item->setToolTip(QDir::toNativeSeparators(subfolder));
     }

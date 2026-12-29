@@ -7,10 +7,12 @@
 class QLabel;
 class QListWidget;
 class QListWidgetItem;
+class QVFolderBar;
 
 // A full-size folder browser shown in place of the image when the user navigates
-// into a folder that has no images to display. Lists the parent folder and every
-// subfolder so navigation can continue until a folder with images is reached.
+// into a folder that has no images to display. A breadcrumb trail sits at the top and
+// the parent plus every subfolder are listed below, so navigation can continue until
+// a folder with images is reached.
 class QVFolderList : public QWidget
 {
     Q_OBJECT
@@ -30,7 +32,8 @@ signals:
 private:
     void itemChosen(QListWidgetItem *item);
 
-    QLabel *headerLabel;
+    QVFolderBar *breadcrumb;
+    QLabel *summaryLabel;
     QListWidget *listWidget;
 };
 
