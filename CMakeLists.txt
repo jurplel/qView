@@ -53,6 +53,7 @@ set(PROJECT_SOURCES
     src/openwith.cpp
     src/qvgraphicsview.cpp
     src/qvfolderbar.cpp
+    src/qvfolderlist.cpp
     src/qvoptionsdialog.cpp
     src/qvapplication.cpp
     src/qvaboutdialog.cpp
@@ -72,6 +73,7 @@ set(PROJECT_HEADERS
     src/openwith.h
     src/qvgraphicsview.h
     src/qvfolderbar.h
+    src/qvfolderlist.h
     src/qvoptionsdialog.h
     src/qvapplication.h
     src/qvaboutdialog.h

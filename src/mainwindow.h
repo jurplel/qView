@@ -6,6 +6,7 @@
 #include "qvgraphicsview.h"
 #include "openwith.h"
 #include "qvfolderbar.h"
+#include "qvfolderlist.h"
 
 #include <QMainWindow>
 #include <QShortcut>
@@ -124,6 +125,11 @@ public:
 
     void populateFolderNavMenu();
 
+    // Replace the image with a browsable folder list (for folders without images)
+    void showFolderList(const QString &dirPath);
+
+    void hideFolderList();
+
     int getTitlebarOverlap() const;
 
     const QVImageCore::FileDetails &getCurrentFileDetails() const
@@ -171,6 +177,7 @@ private:
     Ui::MainWindow *ui;
     QVGraphicsView *graphicsView;
     QVFolderBar *folderBar;
+    QVFolderList *folderList;
 
     // Per-window override of the folder bar's default visibility
     enum class FolderBarMode { Auto, ForcedOn, ForcedOff };

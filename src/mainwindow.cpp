@@ -58,6 +58,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     graphicsView = new QVGraphicsView(this);
     centralWidget()->layout()->addWidget(graphicsView);
 
+    // Full folder list, shown instead of the image when a folder has no images
+    folderList = new QVFolderList(this);
+    folderList->hide();
+    centralWidget()->layout()->addWidget(folderList);
+    connect(folderList, &QVFolderList::folderActivated, this, &MainWindow::openFolder);
+
     // Hide fullscreen label by default
     ui->fullscreenLabel->hide();
 
@@ -416,8 +422,11 @@ void MainWindow::fileChanged()
 
     // Point the folder bar at the loaded file's folder
     const QString loadedDir = getCurrentFileDetails().fileInfo.absolutePath();
-    if (!getCurrentFileDetails().fileInfo.filePath().isEmpty() && !loadedDir.isEmpty())
+    if (!getCurrentFileDetails().fileInfo.filePath().isEmpty() && !loadedDir.isEmpty()) {
         folderBar->setCurrentPath(loadedDir);
+        // A real file is on screen again, so make sure the image view is what shows
+        hideFolderList();
+    }
     updateFolderBar();
 
     // repaint to handle error message
@@ -1289,16 +1298,38 @@ void MainWindow::openFolder(const QString &dirPath)
     folderBar->setCurrentPath(dirPath);
     updateFolderBar();
 
-    if (dirPath.isEmpty())
+    // No images to show: close whatever is open and present the folder's contents
+    // instead, so navigation can continue until a folder with images is reached.
+    // This happens regardless of whether the folders header is enabled.
+    if (dirPath.isEmpty() || graphicsView->getCompatibleFiles(dirPath).isEmpty()) {
+        showFolderList(dirPath);
         return;
+    }
 
-    // Only load when the folder actually contains something we can show; otherwise
-    // keep the current image and just let the user keep navigating
-    if (graphicsView->getCompatibleFiles(dirPath).isEmpty())
-        return;
-
+    hideFolderList();
+    // loadFile on a directory opens its first image in the configured sort order
     graphicsView->loadFile(dirPath);
     cancelSlideshow();
+}
+
+void MainWindow::showFolderList(const QString &dirPath)
+{
+    folderList->setFolder(dirPath, folderBar->parentPath(dirPath),
+                          folderBar->listSubfolders(dirPath));
+    folderList->show();
+    graphicsView->hide();
+
+    cancelSlideshow();
+    if (getCurrentFileDetails().isPixmapLoaded || getCurrentFileDetails().isMovieLoaded)
+        graphicsView->closeImage();
+}
+
+void MainWindow::hideFolderList()
+{
+    if (folderList->isHidden())
+        return;
+    folderList->hide();
+    graphicsView->show();
 }
 
 int MainWindow::getTitlebarOverlap() const
