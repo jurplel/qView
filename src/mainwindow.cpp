@@ -32,6 +32,8 @@
 #include <QNetworkRequest>
 #include <QNetworkReply>
 #include <QTemporaryFile>
+#include <QHBoxLayout>
+#include <QStorageInfo>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
@@ -66,20 +68,31 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     // Small Up button floating over the image's top-left corner, for when the folders
     // header is hidden but the user still wants one-click access to the parent folder
-    upOverlayButton = new QToolButton(graphicsView);
+    upOverlay = new QWidget(graphicsView);
+    upOverlay->setObjectName("upOverlay");
+    upOverlay->setCursor(Qt::ArrowCursor);
+    upOverlay->setStyleSheet(
+            "#upOverlay { background: rgba(0, 0, 0, 120); border: 1px solid rgba(255, 255, 255, 70);"
+            " border-radius: 5px; }"
+            "#upOverlay QLabel { color: white; background: transparent; padding: 0 6px 0 2px; }"
+            "#upOverlay QToolButton { background: transparent; border: none; border-radius: 4px; }"
+            "#upOverlay QToolButton:hover { background: rgba(255, 255, 255, 60); }"
+            "#upOverlay QToolButton:pressed { background: rgba(255, 255, 255, 110); }");
+    auto *overlayLayout = new QHBoxLayout(upOverlay);
+    overlayLayout->setContentsMargins(2, 2, 2, 2);
+    overlayLayout->setSpacing(0);
+    upOverlayButton = new QToolButton(upOverlay);
     upOverlayButton->setIcon(style()->standardIcon(QStyle::SP_FileDialogToParent));
     upOverlayButton->setToolTip(tr("Go to the parent folder"));
     upOverlayButton->setFocusPolicy(Qt::NoFocus);
-    upOverlayButton->setCursor(Qt::ArrowCursor);
-    upOverlayButton->setFixedSize(28, 28);
+    upOverlayButton->setFixedSize(24, 24);
     upOverlayButton->setIconSize(QSize(18, 18));
-    upOverlayButton->setStyleSheet(
-            "QToolButton { background: rgba(128, 128, 128, 110); border: 1px solid rgba(255, 255, 255, 90);"
-            " border-radius: 4px; }"
-            "QToolButton:hover { background: rgba(128, 128, 128, 190); }"
-            "QToolButton:pressed { background: rgba(90, 90, 90, 220); }");
-    upOverlayButton->move(6, 6);
-    upOverlayButton->hide();
+    overlayLayout->addWidget(upOverlayButton);
+    upOverlayLabel = new QLabel(upOverlay);
+    upOverlayLabel->setTextInteractionFlags(Qt::NoTextInteraction);
+    overlayLayout->addWidget(upOverlayLabel);
+    upOverlay->move(6, 6);
+    upOverlay->hide();
     connect(upOverlayButton, &QToolButton::clicked, this, [this]() {
         const QString current = folderBar->getCurrentPath();
         const QString parent = folderBar->parentPath(current);
@@ -1406,10 +1419,27 @@ void MainWindow::updateUpOverlayButton()
     const QString current = folderBar->getCurrentPath();
     const bool hasParent = folderBar->parentPath(current) != current;
     // Only needed when neither the header nor the folder list offers an Up control
-    const bool visible = wanted && folderBar->isHidden() && folderList->isHidden() && hasParent;
-    upOverlayButton->setVisible(visible);
+    const bool visible = wanted && folderBar->isHidden() && folderList->isHidden();
+    if (visible) {
+        upOverlayButton->setEnabled(hasParent);
+        // Just the current folder's own name, not the whole trail
+        QString name = current.isEmpty() ? tr("Computer") : QFileInfo(current).fileName();
+        if (name.isEmpty()) {
+            name = QDir::toNativeSeparators(current);
+#ifdef Q_OS_WIN
+            QStorageInfo storage(current);
+            if (!storage.name().isEmpty())
+                name = QStringLiteral("%1 (%2)").arg(storage.name(), name);
+#endif
+        }
+        upOverlayLabel->setText(name);
+        upOverlayLabel->setToolTip(current.isEmpty() ? tr("Computer")
+                                                     : QDir::toNativeSeparators(current));
+        upOverlay->adjustSize();
+    }
+    upOverlay->setVisible(visible);
     if (visible)
-        upOverlayButton->raise();
+        upOverlay->raise();
 }
 
 void MainWindow::populateFolderNavMenu()

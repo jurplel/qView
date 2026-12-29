@@ -13,6 +13,7 @@
 #include <QNetworkAccessManager>
 #include <QStack>
 #include <QToolButton>
+#include <QLabel>
 
 namespace Ui {
 class MainWindow;
@@ -190,7 +191,9 @@ private:
     QVGraphicsView *graphicsView;
     QVFolderBar *folderBar;
     QVFolderList *folderList;
+    QWidget *upOverlay;
     QToolButton *upOverlayButton;
+    QLabel *upOverlayLabel;
 
     // Per-window override of the folder bar's default visibility
     enum class FolderBarMode { Auto, ForcedOn, ForcedOff };
