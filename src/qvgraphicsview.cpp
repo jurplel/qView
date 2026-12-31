@@ -13,6 +13,7 @@
 #include <QtMath>
 #include <QGestureEvent>
 #include <QScrollBar>
+#include <QTemporaryDir>
 
 QVGraphicsView::QVGraphicsView(QWidget *parent) : QGraphicsView(parent)
 {
@@ -317,10 +318,11 @@ void QVGraphicsView::loadMimeData(const QMimeData *mimeData)
     if (mimeData == nullptr)
         return;
 
-    if (!mimeData->hasUrls())
-        return;
-
     const QList<QUrl> urlList = mimeData->urls();
+    if (urlList.isEmpty()) {
+        loadClipboardImage(mimeData);
+        return;
+    }
 
     bool first = true;
     for (const auto &url : urlList) {
@@ -332,6 +334,34 @@ void QVGraphicsView::loadMimeData(const QMimeData *mimeData)
         }
         QVApplication::openFile(url.toString());
     }
+}
+
+void QVGraphicsView::loadClipboardImage(const QMimeData *mimeData)
+{
+    if (imageCore.isLoading())
+        return;
+
+    QImage image = qvariant_cast<QImage>(mimeData->imageData());
+    if (image.isNull() && mimeData->hasFormat("image/png"))
+        image.loadFromData(mimeData->data("image/png"), "PNG");
+    if (image.isNull())
+        return;
+
+    // Keep folder navigation away from unrelated files in the system temp directory.
+    QTemporaryDir dir;
+    if (!dir.isValid())
+        return;
+    auto file = std::make_unique<QTemporaryFile>(dir.filePath("clipboard-XXXXXX.png"));
+    if (!file->open() || !image.save(file.get(), "PNG") || !file->flush())
+        return;
+    file->close();
+
+    // Only remove an empty directory, in case the user renamed or saved a file there.
+    dir.setAutoRemove(false);
+    connect(file.get(), &QObject::destroyed, [path = dir.path()] { QDir().rmdir(path); });
+    pastedImage = std::move(file);
+    loadFile(pastedImage->fileName());
+    emit cancelSlideshow();
 }
 
 void QVGraphicsView::loadFile(const QString &fileName)
@@ -350,7 +380,11 @@ void QVGraphicsView::reloadFile()
 void QVGraphicsView::postLoad()
 {
     updateLoadedPixmapItem();
-    qvApp->getActionManager().addFileToRecentsList(getCurrentFileDetails().fileInfo);
+    const auto &file = getCurrentFileDetails().fileInfo;
+    if (!pastedImage || file != QFileInfo(pastedImage->fileName())) {
+        pastedImage.reset();
+        qvApp->getActionManager().addFileToRecentsList(file);
+    }
 
     emit fileChanged();
 }
