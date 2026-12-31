@@ -118,6 +118,7 @@ public:
     const QMovie &getLoadedMovie() const { return loadedMovie; }
     const FileDetails &getCurrentFileDetails() const { return currentFileDetails; }
     int getCurrentRotation() const { return currentRotation; }
+    bool isLoading() const { return waitingOnLoad; }
 
 signals:
     void animatedFrameChanged(QRect rect);

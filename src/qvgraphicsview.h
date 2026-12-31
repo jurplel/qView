@@ -8,6 +8,8 @@
 #include <QDir>
 #include <QTimer>
 #include <QFileInfo>
+#include <QTemporaryFile>
+#include <memory>
 
 class QVGraphicsView : public QGraphicsView
 {
@@ -109,6 +111,7 @@ private slots:
 
 private:
     void updateFilteringMode();
+    void loadClipboardImage(const QMimeData *mimeData);
 
     QGraphicsPixmapItem *loadedPixmapItem;
 
@@ -129,6 +132,7 @@ private:
     QTransform zoomBasis;
     qreal zoomBasisScaleFactor;
 
+    std::unique_ptr<QTemporaryFile> pastedImage;
     QVImageCore imageCore{ this };
 
     QTimer *expensiveScaleTimerNew;
